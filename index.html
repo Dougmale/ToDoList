@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ToDoList</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📝 Мои задачи</h1>
+            <button class="add-btn" onclick="openAddModal()">+ Добавить задачу</button>
+        </header>
+
+        <div id="taskList" class="task-list">
+            <!-- Задачи будут здесь -->
+        </div>
+    </div>
+
+    <!-- Модальное окно добавления/редактирования -->
+    <div id="taskModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle">Новая задача</h2>
+            <form id="taskForm" onsubmit="saveTask(event)">
+                <input type="hidden" id="taskId">
+                
+                <div class="form-group">
+                    <label>Название задачи:</label>
+                    <input type="text" id="taskTitle" required placeholder="Например: LAB">
+                </div>
+
+                <div class="form-group">
+                    <label>Описание:</label>
+                    <textarea id="taskDescription" rows="4" placeholder="connect server and client..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Дедлайн:</label>
+                    <input type="datetime-local" id="taskDeadline">
+                </div>
+
+                <div class="form-group">
+                    <label>Важность (1-5):</label>
+                    <input type="range" id="taskImportance" min="1" max="5" value="3" oninput="document.getElementById('importanceValue').textContent = this.value">
+                    <span id="importanceValue">3</span>
+                </div>
+
+                <button type="submit" class="save-btn">Сохранить</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Модальное окно просмотра задачи -->
+    <div id="viewModal" class="modal">
+        <div class="modal-content view-content">
+            <span class="close" onclick="closeViewModal()">&times;</span>
+            <div id="viewContent">
+                <!-- Контент задачи -->
+            </div>
+            <div class="view-actions">
+                <button class="complete-btn" onclick="completeCurrentTask()">✓ Выполнено</button>
+                <button class="edit-btn" onclick="editCurrentTask()">✎ Редактировать</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно просроченной задачи -->
+    <div id="overdueModal" class="modal">
+        <div class="modal-content overdue-content">
+            <h2>⏰ Дедлайн истёк!</h2>
+            <p id="overdueTaskTitle"></p>
+            <div class="overdue-actions">
+                <button class="complete-btn" onclick="handleOverdueComplete()">Выполнено</button>
+                <button class="postpone-btn" onclick="handleOverduePostpone()">Новый дедлайн</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
