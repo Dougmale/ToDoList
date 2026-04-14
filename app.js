@@ -9,11 +9,10 @@ let overdueTaskId = null;
 // Загрузка задач при старте
 document.addEventListener('DOMContentLoaded', () => {
     loadTasks();
-    // Проверка просроченных задач каждые минуту
     setInterval(checkOverdueTasks, 60000);
 });
 
-// Расчет приоритета
+// Расчет приоритета (high/medium/low) для отображения текста
 function calculatePriority(deadline, importance) {
     if (!deadline) {
         if (importance <= 2) return 'low';
@@ -26,7 +25,7 @@ function calculatePriority(deadline, importance) {
     const diffTime = deadlineDate - now;
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-    if (diffDays < 0) return 'high'; // Просрочено
+    if (diffDays < 0) return 'high';
     if (diffDays <= 2 || importance >= 4) return 'high';
     if (diffDays <= 7 || importance >= 3) return 'medium';
     return 'low';
@@ -51,16 +50,44 @@ function getStatus(deadline, completed) {
 async function loadTasks() {
     const { data, error } = await supabaseClient
         .from('tasks')
-        .select('*')
-        .order('created_at', { ascending: false });
+        .select('*');
 
     if (error) {
         console.error('Error loading tasks:', error);
         return;
     }
 
-    renderTasks(data);
+    const sortedTasks = sortTasks(data);
+    renderTasks(sortedTasks);
     checkOverdueTasks();
+}
+
+// Функция сортировки задач
+function sortTasks(tasks) {
+    const statusPriority = {
+        'overdue': 1,
+        'soon': 2,
+        'normal': 3,
+        'completed': 4
+    };
+
+    return tasks.sort((a, b) => {
+        const statusA = getStatus(a.deadline, a.completed);
+        const statusB = getStatus(b.deadline, b.completed);
+        
+        const priorityDiff = statusPriority[statusA] - statusPriority[statusB];
+        if (priorityDiff !== 0) return priorityDiff;
+        
+        if (a.deadline && b.deadline) {
+            return new Date(a.deadline) - new Date(b.deadline);
+        } else if (a.deadline && !b.deadline) {
+            return -1;
+        } else if (!a.deadline && b.deadline) {
+            return 1;
+        } else {
+            return new Date(a.created_at) - new Date(b.created_at);
+        }
+    });
 }
 
 // Отрисовка задач
@@ -117,7 +144,6 @@ function openAddModal() {
     document.getElementById('taskModal').style.display = 'block';
 }
 
-// Закрытие модального окна
 function closeModal() {
     document.getElementById('taskModal').style.display = 'none';
 }
@@ -134,19 +160,15 @@ async function saveTask(event) {
     };
 
     if (currentTaskId) {
-        // Обновление
         const { error } = await supabaseClient
             .from('tasks')
             .update(taskData)
             .eq('id', currentTaskId);
-        
         if (error) console.error('Error updating task:', error);
     } else {
-        // Создание
         const { error } = await supabaseClient
             .from('tasks')
             .insert([taskData]);
-        
         if (error) console.error('Error creating task:', error);
     }
 
@@ -178,13 +200,11 @@ function closeViewModal() {
     document.getElementById('viewModal').style.display = 'none';
 }
 
-// Выполнение задачи
 async function completeTask(id) {
     const { error } = await supabaseClient
         .from('tasks')
         .update({ completed: true })
         .eq('id', id);
-    
     if (error) console.error('Error completing task:', error);
     loadTasks();
 }
@@ -196,20 +216,17 @@ async function completeCurrentTask() {
     }
 }
 
-// Удаление задачи
 async function deleteTask(id) {
     if (confirm('Удалить задачу?')) {
         const { error } = await supabaseClient
             .from('tasks')
             .delete()
             .eq('id', id);
-        
         if (error) console.error('Error deleting task:', error);
         loadTasks();
     }
 }
 
-// Редактирование задачи
 async function editCurrentTask() {
     closeViewModal();
     
@@ -218,7 +235,6 @@ async function editCurrentTask() {
         .select('*')
         .eq('id', currentTaskId)
         .single();
-    
     if (error) {
         console.error('Error loading task:', error);
         return;
@@ -235,7 +251,6 @@ async function editCurrentTask() {
     document.getElementById('taskModal').style.display = 'block';
 }
 
-// Проверка просроченных задач
 async function checkOverdueTasks() {
     const now = new Date().toISOString();
     
@@ -251,7 +266,6 @@ async function checkOverdueTasks() {
     }
 
     if (data && data.length > 0) {
-        // Показываем первую просроченную задачу
         overdueTaskId = data[0].id;
         document.getElementById('overdueTaskTitle').textContent = data[0].title;
         document.getElementById('overdueModal').style.display = 'block';
@@ -267,8 +281,6 @@ function handleOverdueComplete() {
 
 function handleOverduePostpone() {
     document.getElementById('overdueModal').style.display = 'none';
-    
-    // Открываем редактирование для установки нового дедлайна
     editCurrentTaskFromOverdue();
 }
 
@@ -278,7 +290,6 @@ async function editCurrentTaskFromOverdue() {
         .select('*')
         .eq('id', overdueTaskId)
         .single();
-    
     if (error) {
         console.error('Error loading task:', error);
         return;
@@ -288,7 +299,7 @@ async function editCurrentTaskFromOverdue() {
     document.getElementById('modalTitle').textContent = 'Новый дедлайн для: ' + data.title;
     document.getElementById('taskTitle').value = data.title;
     document.getElementById('taskDescription').value = data.description || '';
-    document.getElementById('taskDeadline').value = ''; // Сбрасываем дедлайн для выбора нового
+    document.getElementById('taskDeadline').value = '';
     document.getElementById('taskImportance').value = data.importance;
     document.getElementById('importanceValue').textContent = data.importance;
     
@@ -296,7 +307,6 @@ async function editCurrentTaskFromOverdue() {
     overdueTaskId = null;
 }
 
-// Закрытие модалок при клике вне их
 window.onclick = function(event) {
     if (event.target.classList.contains('modal')) {
         event.target.style.display = 'none';
